@@ -368,9 +368,14 @@ export default class CommerceCatalogService {
     }
 
     static async productByPublicId(publicId: string) {
-        const product = await knexInstance('vsq_products')
-            .where({ public_id: publicId }).whereIn('status', VISIBLE_PRODUCT_STATUSES).whereNotNull('published_at').whereNull('deleted_at').first() as ProductRow | undefined;
-        return product ? (await enrichProducts([product]))[0] || null : null;
+        return (await this.productsByPublicIds([publicId]))[0] || null;
+    }
+
+    static async productsByPublicIds(publicIds: string[]) {
+        if (!publicIds.length) return [];
+        const products = await knexInstance('vsq_products').whereIn('public_id', publicIds)
+            .whereIn('status', VISIBLE_PRODUCT_STATUSES).whereNotNull('published_at').whereNull('deleted_at') as ProductRow[];
+        return enrichProducts(products);
     }
 
     static async relatedProducts(publicId: string) {

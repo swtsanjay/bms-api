@@ -20,6 +20,7 @@ import commerceReviewRoutes from '../../modules/commerce/reviews/admin-route';
 import commerceDesignRoutes from '../../modules/commerce/design/admin-route';
 import commerceBillRoutes from '../../modules/commerce/bills/admin-route';
 import commerceWalletRoutes from '../../modules/commerce/wallet/admin-route';
+import { homepageAdminRoutes } from '../../modules/commerce/homepage/route';
 
 const router = Router();
 
@@ -37,6 +38,7 @@ router.use('/v1/commerce/reviews', requireStaffRoles('ADMIN'), commerceReviewRou
 router.use('/v1/commerce/designs', requireStaffRoles('ADMIN'), commerceDesignRoutes);
 router.use('/v1/commerce/bills', requireStaffRoles('ADMIN'), commerceBillRoutes);
 router.use('/v1/commerce/wallet', requireStaffRoles('ADMIN'), commerceWalletRoutes);
+router.use('/v1/commerce/homepage-rail', homepageAdminRoutes);
 router.use('/v1/commerce', requireStaffRoles('ADMIN', 'EMPLOYEE', 'CHECKER'), commerceAdminRoutes);
 router.use('/user', appUserRoutes);
 router.use('/order', requireStaffRoles('ADMIN', 'EMPLOYEE', 'CHECKER', 'SALES_MAN'), orderRoutes);

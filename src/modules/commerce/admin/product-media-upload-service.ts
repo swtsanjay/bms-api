@@ -6,6 +6,7 @@ import { CommerceAdminError } from './service';
 
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 50_000_000;
+export const HOMEPAGE_CUTOUT_DIR = 'commerce/homepage-rail';
 const imageFormats = {
     jpeg: { extension: 'jpg', mimeType: 'image/jpeg' },
     png: { extension: 'png', mimeType: 'image/png' },
@@ -15,7 +16,7 @@ const imageFormats = {
     heif: { extension: 'heif', mimeType: 'image/heif' }
 } as const;
 
-export async function prepareProductImage(buffer: Buffer) {
+export async function prepareProductImage(buffer: Buffer, cutout = false) {
     if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) {
         throw new CommerceAdminError('Product image must be between 1 byte and 25 MB', 422);
     }
@@ -33,6 +34,18 @@ export async function prepareProductImage(buffer: Buffer) {
     }
     if ((metadata.pages || 1) > 1) {
         throw new CommerceAdminError('Animated or multi-page images are not supported', 422);
+    }
+    if (cutout) {
+        const invalidCutout = 'Upload a PNG or WebP with a transparent background and a visible garment';
+        if ((format !== 'png' && format !== 'webp') || !metadata.hasAlpha) {
+            throw new CommerceAdminError(invalidCutout, 422);
+        }
+        const stats = await sharp(buffer, { failOn: 'error', limitInputPixels: MAX_IMAGE_PIXELS }).stats()
+            .catch(() => { throw new CommerceAdminError(invalidCutout, 422); });
+        const alpha = stats.channels.at(-1);
+        if (!alpha || alpha.min === 255 || alpha.max === 0) {
+            throw new CommerceAdminError(invalidCutout, 422);
+        }
     }
 
     let candidate: { data: Buffer; info: sharp.OutputInfo };
@@ -63,16 +76,17 @@ export async function prepareProductImage(buffer: Buffer) {
 }
 
 export default class CommerceProductMediaUploadService {
-    static async upload(file: Express.Multer.File) {
+    static async upload(file: Express.Multer.File, cutout = false) {
+        const image = await prepareProductImage(file.buffer, cutout);
         if (!config.aws.s3BucketName) throw new CommerceAdminError('Product image storage is not configured', 503);
-        const image = await prepareProductImage(file.buffer);
+        const directory = cutout ? HOMEPAGE_CUTOUT_DIR : 'commerce/products';
         const publicId = crypto.randomUUID();
         const uploaded: UploadedObject[] = [];
 
         try {
             const original = await S3Service.uploadBuffer(
                 image.original,
-                `commerce/products/${publicId}/original-${image.originalChecksum.slice(0, 16)}.${image.originalFormat.extension}`,
+                `${directory}/${publicId}/original-${image.originalChecksum.slice(0, 16)}.${image.originalFormat.extension}`,
                 image.originalFormat.mimeType
             );
             uploaded.push(original);
@@ -83,7 +97,7 @@ export default class CommerceProductMediaUploadService {
             const current = image.optimized && optimizedChecksum
                 ? await S3Service.uploadBuffer(
                     image.optimized.data,
-                    `commerce/products/${publicId}/optimized-${optimizedChecksum.slice(0, 16)}.webp`,
+                    `${directory}/${publicId}/optimized-${optimizedChecksum.slice(0, 16)}.webp`,
                     'image/webp'
                 )
                 : original;

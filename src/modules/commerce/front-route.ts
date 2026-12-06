@@ -8,11 +8,13 @@ import referralRoutes from './referral/route';
 import designRoutes from './design/route';
 import billRoutes from './bills/route';
 import walletRoutes from './wallet/route';
+import { homepagePublicRoutes } from './homepage/route';
 
 const router = Router();
 
 router.use('/customers', customerAuthRoutes);
 router.use('/catalog', catalogRoutes);
+router.use('/homepage-rail', homepagePublicRoutes);
 router.use('/carts', cartRoutes);
 router.use('/checkout', checkoutRoutes);
 router.use('/reviews', reviewRoutes);

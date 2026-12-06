@@ -164,6 +164,10 @@ async function saveProductMedia(
 }
 
 export default class CommerceAdminService {
+    static async searchPublishedProducts(search: string, page: number) {
+        return this.products({ search, page, limit: 12, collection_public_id: VIRTUAL_ALL_PRODUCTS_PUBLIC_ID });
+    }
+
     static async products(query: Record<string, unknown>) {
         const { page: requestedPage, limit: requestedLimit } = pageValues(query);
         const limit = Math.floor(requestedLimit);
