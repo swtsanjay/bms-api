@@ -1,21 +1,24 @@
-FROM node:22-bookworm-slim
-
+FROM node:22-bookworm-slim AS build
 WORKDIR /usr/app
-
-# Install dependencies
 COPY package*.json ./
-RUN npm install
-RUN npm install pm2 -g
-
-# Copy the rest of the files (including tsconfig.json and src)
-COPY . /usr/app
-
-# Build TypeScript project
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
 RUN npm run build
 
+FROM node:22-bookworm-slim AS production-dependencies
+WORKDIR /usr/app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+FROM node:22-bookworm-slim
+WORKDIR /usr/app
 ENV NODE_ENV=prod
-
+RUN npm install --global pm2 && npm cache clean --force
+COPY package*.json newrelic.cjs ./
+COPY --from=production-dependencies /usr/app/node_modules ./node_modules
+COPY --from=build /usr/app/dist ./dist
+COPY assets ./assets
+COPY uploads/.gitkeep ./uploads/.gitkeep
 EXPOSE 4000
-
-# Start the app with PM2
 CMD ["pm2-runtime", "start", "./dist/app.js"]

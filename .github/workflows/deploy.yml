@@ -49,6 +49,8 @@ jobs:
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
+
             aws ecr get-login-password --region us-east-1 \
             | docker login --username AWS --password-stdin 878910478930.dkr.ecr.us-east-1.amazonaws.com
 
@@ -74,5 +76,7 @@ jobs:
             878910478930.dkr.ecr.us-east-1.amazonaws.com/bms-api:latest
 
             sleep 5
+
+            docker exec bms-api node -e "fetch('http://127.0.0.1:4000/front/v1/commerce/homepage-rail').then(response => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));"
 
             docker system prune -a --volumes -f
